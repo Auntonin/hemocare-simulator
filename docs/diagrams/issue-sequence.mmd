@@ -1,0 +1,40 @@
+sequenceDiagram
+autonumber
+actor Nurse as ผู้เล่น
+participant UI as สมุดงาน
+participant Facade as GameEngineFacade
+participant Engine as SimulationEngine
+participant Stock as BloodInventory / BloodUnit
+Nurse->>UI: เลือกใบขอและถุงเลือด
+UI->>Facade: dispatch reserve
+Facade->>Engine: act reserve
+Engine->>Stock: ตรวจชนิด สถานะ และความเข้ากัน
+alt ถุงใช้ไม่ได้
+  Stock-->>Engine: ปฏิเสธพร้อมเหตุผล
+  Engine-->>UI: แจ้งผลในสมุดงาน
+else ใบขอฉุกเฉิน
+  Stock-->>Engine: จองถุงแล้ว
+  Engine-->>UI: พร้อมจ่ายภายในกำหนด 5 นาที
+else ใบขอปกติ
+  Stock-->>Engine: จองถุงแล้ว
+  Engine-->>UI: รอผลตรวจ AHG
+  UI->>Facade: dispatch advance
+  Facade->>Engine: advance
+  Engine-->>UI: พร้อมจ่ายเมื่อผลพร้อม
+end
+opt ใบขอพร้อมจ่าย
+  Nurse->>UI: จ่ายถุง
+  UI->>Facade: dispatch issue
+  Facade->>Engine: act issue
+  Engine->>Stock: reserved → issued
+  Engine-->>UI: แสดงเวลาเริ่มใช้ภายใน 30 นาที
+  alt เริ่มใช้ทันเวลา
+    Nurse->>UI: ยืนยันที่หอผู้ป่วย
+    UI->>Facade: dispatch start
+    Facade->>Engine: act start
+    Engine->>Stock: issued → used
+  else เกินกำหนดหลังจ่าย
+    Engine->>Stock: issued → discarded
+    Engine-->>UI: แสดงใบขอพลาดกำหนด
+  end
+end

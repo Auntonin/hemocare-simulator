@@ -1,0 +1,35 @@
+classDiagram
+direction LR
+accTitle: HemoCare — current factories, rules, and policies
+accDescr: Dependencies used by the engine, donors, and blood inventory.
+class SimulationEngine
+class DonorFactory {
+  +create(id, at, random, rhMinus, profile)
+}
+class BloodUnitFactory {
+  +create(data)
+}
+class ScoringService {
+  +score(orders, units, stats)
+}
+class ScreeningService {
+  +evaluate(donor)
+}
+class FifoIssuingPolicy {
+  +rank(candidates, order)
+}
+SimulationEngine ..> DonorFactory
+SimulationEngine ..> BloodUnitFactory
+SimulationEngine ..> ScoringService
+DonorFactory ..> Donor : creates
+DonorFactory ..> Mulberry32Random : receives RNG
+Donor ..> ScreeningService
+BloodUnitFactory ..> BloodUnit : creates subtype
+BloodInventory ..> FifoIssuingPolicy : ranks candidates
+FifoIssuingPolicy <|-- ThresholdAllocationPolicy
+FifoIssuingPolicy <|-- AgeDifferentiatedPolicy
+
+style SimulationEngine fill:#e2e8f0,stroke:#334155,stroke-width:2px
+style BloodInventory fill:#e2e8f0,stroke:#334155,stroke-width:2px
+
+

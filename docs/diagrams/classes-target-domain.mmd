@@ -1,0 +1,39 @@
+classDiagram
+direction LR
+accTitle: HemoCare — proposed domain classes and interfaces
+accDescr: The target inventory, blood-unit state, clinical rules and random generator interfaces.
+class BloodUnit {
+  <<abstract>>
+  +isCompatibleWith(order)
+  +getMaxShelfLifeHours()
+}
+class IBloodUnitState {
+  <<interface>>
+}
+class IIssuingPolicy {
+  <<interface>>
+  +selectBestUnit(candidates, order, now)
+}
+class IScreeningRule {
+  <<interface>>
+}
+class IRandomGenerator {
+  <<interface>>
+}
+BloodInventory *-- StorageUnit
+BloodInventory o-- BloodUnit
+BloodUnit *-- IBloodUnitState
+BloodUnit <|-- RedBloodCellUnit
+BloodUnit <|-- PlateletUnit
+BloodUnit <|-- PlasmaUnit
+StorageUnit <|-- RedCellRefrigerator
+StorageUnit <|-- PlateletIncubator
+StorageUnit <|-- PlasmaFreezer
+CompatibilityService --> IIssuingPolicy
+IIssuingPolicy <|.. FifoIssuingPolicy
+IIssuingPolicy <|.. ThresholdAllocationPolicy
+IIssuingPolicy <|.. AgeDifferentiatedPolicy
+ScreeningService o-- IScreeningRule
+DonorFactory --> IRandomGenerator
+BloodUnitFactory --> IRandomGenerator
+PatientOrderFactory --> IRandomGenerator

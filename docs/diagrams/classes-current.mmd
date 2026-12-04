@@ -1,0 +1,54 @@
+classDiagram
+direction TB
+accTitle: HemoCare — current application classes
+accDescr: Read from the browser controller down through the façade, simulation engine and domain entities.
+class GameController {
+  <<browser module>>
+  dispatchAction(command)
+  renderAll()
+}
+class SaveManager {
+  <<browser module>>
+  saveSlot(id, data)
+  readSlot(id)
+}
+class GameEngineFacade {
+  +dispatch(command)
+  +getSnapshot()
+  +subscribe(listener)
+}
+class SimulationEngine {
+  +act(command)
+  +advance(minutes)
+  +snapshot()
+}
+class Donor {
+  +screen(choice, now)
+  +recover(choice, now)
+}
+class BloodInventory {
+  +recommend(order, policy, now)
+  +audit(unit, now)
+}
+class BloodUnit {
+  +reserve(order, now)
+  +issue()
+  +consume()
+}
+class StorageUnit {
+  +accepts(unit)
+  +check(unit, now)
+}
+
+GameController --> GameEngineFacade : dispatch and read
+GameController --> SaveManager : saves and loads
+GameEngineFacade *-- SimulationEngine
+SimulationEngine *-- "0..*" Donor
+SimulationEngine *-- BloodInventory
+BloodInventory *-- "0..*" BloodUnit
+BloodInventory *-- "3" StorageUnit
+
+style GameController fill:#e2e8f0,stroke:#334155,stroke-width:2px
+style GameEngineFacade fill:#e2e8f0,stroke:#334155,stroke-width:2px
+style SimulationEngine fill:#e2e8f0,stroke:#334155,stroke-width:2px
+

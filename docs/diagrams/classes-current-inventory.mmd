@@ -1,0 +1,33 @@
+classDiagram
+direction TB
+accTitle: HemoCare — current blood inventory classes
+accDescr: Composition of the inventory and inheritance for blood units and storage units.
+class BloodInventory {
+  -Map units
+  +recommend(order, policy, now)
+  +audit(unit, now)
+}
+class BloodUnit {
+  -Object state
+  +reserve(order, now)
+  +releaseResult(clear)
+  +prepare(type, now)
+  +issue()
+  +consume()
+  +expire()
+}
+class StorageUnit {
+  +accepts(unit)
+  +view()
+  +check(unit, now)
+}
+BloodInventory *-- "0..*" BloodUnit
+BloodInventory *-- "3" StorageUnit
+BloodUnit <|-- RedBloodCellUnit
+BloodUnit <|-- PlateletUnit
+BloodUnit <|-- PlasmaUnit
+StorageUnit <|-- RedCellRefrigerator
+StorageUnit <|-- PlateletIncubator
+StorageUnit <|-- PlasmaFreezer
+
+style BloodInventory fill:#e2e8f0,stroke:#334155,stroke-width:2px

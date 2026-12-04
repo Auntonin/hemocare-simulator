@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HemoCare | Blood Bank Visual Novel RPG</title>
+  <link rel="preload" as="image" href="assets/scenes/vn-title-standing.png">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="src/domain/clinical-rules.js"></script>
+  <script defer src="src/domain/donor.js"></script>
+  <script defer src="src/domain/blood-unit.js"></script>
+  <script defer src="src/domain/blood-inventory.js"></script>
+  <script defer src="src/application/engine.js"></script>
+  <script defer src="src/presentation/audio-manager.js"></script>
+  <script defer src="src/infrastructure/save-manager.js"></script>
+  <script defer src="src/presentation/title-scene.js"></script>
+  <script defer src="src/presentation/assets-manifest.js"></script>
+  <script defer src="src/presentation/character-sprites.js"></script>
+  <script defer src="src/presentation/dialogue-system.js"></script>
+  <script defer src="src/presentation/scene-renderer.js"></script>
+  <script defer src="src/presentation/ui-components.js"></script>
+  <script defer src="src/presentation/game-controller.js"></script>
+</head>
+<body>
+  <!-- Pixel-Art RPG / Visual Novel Title Screen -->
+  <div id="title-screen" class="title-screen" role="dialog" aria-label="หน้าจอหลักเริ่มเกม">
+    <div class="title-backdrop"></div>
+    <canvas id="title-fx-canvas" class="title-fx-canvas" aria-hidden="true"></canvas>
+    <div class="title-vignette"></div>
+
+    <div class="title-stage">
+      <div class="title-left">
+        <div class="title-logo-wrap">
+          <div class="pixel-blood-emblem" aria-hidden="true">
+            <span class="emblem-plus">+</span>
+          </div>
+          <div class="title-wordmark">
+            <h1 class="title-name" data-text="HEMOCARE">HEMOCARE</h1>
+            <p class="title-sub-th">เวรเช้าที่ธนาคารเลือด</p>
+          </div>
+        </div>
+
+        <nav class="title-menu" aria-label="เมนูหลัก">
+          <fieldset class="text-speed-options scenario-options" aria-label="รูปแบบเวร">
+            <label><input type="radio" name="scenario" value="training" checked><span>ฝึกพื้นฐาน</span></label>
+            <label><input type="radio" name="scenario" value="realistic"><span>เสมือนจริง</span></label>
+            <label><input type="radio" name="scenario" value="emergency"><span>เวรฉุกเฉิน</span></label>
+          </fieldset>
+          <button type="button" id="title-new" class="title-menu-item is-primary">
+            <span class="menu-cursor" aria-hidden="true">&gt;</span>
+            <span class="menu-text">NEW GAME <small>เริ่มเวรใหม่ (08:00)</small></span>
+          </button>
+          <button type="button" id="title-continue" class="title-menu-item" disabled>
+            <span class="menu-cursor" aria-hidden="true">&gt;</span>
+            <span class="menu-text">CONTINUE <small id="title-continue-sub">ยังไม่มีบันทึกเกม</small></span>
+          </button>
+          <button type="button" id="title-load" class="title-menu-item">
+            <span class="menu-cursor" aria-hidden="true">&gt;</span>
+            <span class="menu-text">LOAD SAVE <small>โหลดช่องบันทึก / JSON</small></span>
+          </button>
+          <button type="button" id="title-settings" class="title-menu-item">
+            <span class="menu-cursor" aria-hidden="true">&gt;</span>
+            <span class="menu-text">SETTINGS <small>เสียงเพลง BGM / SFX / ข้อความ</small></span>
+          </button>
+          <button type="button" id="title-help" class="title-menu-item">
+            <span class="menu-cursor" aria-hidden="true">&gt;</span>
+            <span class="menu-text">HOW TO PLAY <small>คู่มือการเล่น</small></span>
+          </button>
+        </nav>
+        <p id="title-feedback" class="modal-feedback" role="status"></p>
+      </div>
+
+    </div>
+  </div>
+
+  <div id="game-viewport" class="game-viewport" inert>
+    <!-- Full-Screen Multi-Room Stage -->
+    <main class="game-main">
+      <section class="scene-stage" aria-label="ฉากห้องปฏิบัติการ">
+        <div id="scene-bg" class="scene-bg"></div>
+        <div class="scene-vignette"></div>
+
+        <div class="floating-status">
+          <button type="button" id="btn-clock" class="clock-readout" aria-haspopup="dialog" aria-label="ตั้งความเร็วเวลา" title="ตั้งความเร็วเวลา">
+            <span class="clock-label">เวรเช้า <span id="clock-speed">1×</span></span>
+            <span id="clock" class="clock-time">08:00</span>
+            <progress id="shift-progress" max="120" value="0" aria-label="ความคืบหน้าเวร"></progress>
+          </button>
+          <div class="quest-tracker">
+            <div><h2 id="room-title">โถงธนาคารเลือด</h2><span id="hud-done">0/4</span></div>
+            <span id="room-subtitle" hidden></span>
+            <span id="next-step-hint">กำลังโหลดเคส</span>
+            <small id="hud-kpi" class="hud-kpi"></small>
+          </div>
+        </div>
+
+        <div class="floating-controls" role="group" aria-label="คำสั่งระหว่างเวร">
+          <button type="button" id="btn-audio-toggle" class="icon-button" aria-pressed="true" aria-label="เสียงเกม" title="ปิดเสียง">
+            <span class="hud-icon icon-audio" aria-hidden="true"></span>
+          </button>
+          <button type="button" id="btn-title-menu" class="icon-button" aria-label="Back to Main Menu" title="Back to Main Menu">
+            <span class="hud-icon icon-exit" aria-hidden="true"></span>
+          </button>
+          <button type="button" id="vn-settings" class="icon-button icon-settings-button" aria-label="ตั้งค่า" aria-haspopup="dialog" aria-keyshortcuts="F4 S+4" title="ตั้งค่า (F4)">
+            <span class="hud-icon icon-settings" aria-hidden="true"></span>
+          </button>
+        </div>
+
+        <div id="scene-hotspots" class="scene-hotspots"></div>
+
+        <!-- Layered Pixel Character -->
+        <button type="button" id="character-slot" class="character-slot" aria-label="คุยกับตัวละครในห้อง"></button>
+
+        <!-- Visual Novel Dialogue Box with Built-in VN Quick Menu -->
+        <div id="dialogue-box" class="dialogue-box" role="status" aria-live="polite">
+          <div class="dialogue-topbar">
+            <div class="dialogue-head">
+              <strong id="dialogue-name">พี่กานต์ · พยาบาลเวร</strong>
+              <span id="dialogue-role">ผู้ประสานงานธนาคารเลือด</span>
+            </div>
+            <div class="vn-quick-menu" aria-label="เมนูคำสั่ง Visual Novel">
+              <button type="button" id="vn-save" class="icon-button" aria-label="บันทึกเกม" title="บันทึกเกม"><span class="hud-icon icon-save" aria-hidden="true"></span></button>
+              <button type="button" id="vn-load" class="icon-button" aria-label="โหลดบันทึก" title="โหลดบันทึก"><span class="hud-icon icon-load" aria-hidden="true"></span></button>
+              <button type="button" id="vn-log" class="icon-button" aria-label="ประวัติบทสนทนา" title="ประวัติบทสนทนา"><span class="hud-icon icon-log" aria-hidden="true"></span></button>
+              <button type="button" id="vn-summary" class="icon-button" aria-label="สรุปเวร" title="สรุปเวร"><span class="hud-icon icon-report" aria-hidden="true"></span></button>
+            </div>
+          </div>
+          <p id="dialogue-text"></p>
+          <span id="dialogue-hint" class="dialogue-hint">คลิกที่ตัวละครหรือจุดในฉากเพื่อโต้ตอบ</span>
+        </div>
+
+        <div id="game-toast" class="game-toast" role="status"></div>
+        <div id="arrival-stack" class="arrival-stack" aria-live="polite" aria-label="งานเข้า" hidden></div>
+        <button type="button" id="btn-hub" class="field-back icon-button" aria-label="กลับโถง" title="กลับโถง" hidden><span class="hud-icon icon-back" aria-hidden="true"></span></button>
+        <div class="field-tools" aria-label="เครื่องมือระหว่างเวร">
+          <button type="button" id="btn-map" class="field-tool" aria-haspopup="dialog" aria-label="แผนที่โรงพยาบาล" title="แผนที่โรงพยาบาล">
+            <img src="assets/ui/vn-map-icon.png" alt="">
+          </button>
+          <button type="button" id="btn-tasks" class="field-tool" aria-haspopup="dialog" aria-label="สมุดงาน" title="สมุดงาน">
+            <img src="assets/ui/vn-ledger-icon.png" alt=""><b id="work-count" hidden></b>
+          </button>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <dialog id="work-dialog" class="vn-modal" aria-labelledby="work-title">
+    <form method="dialog"><button class="modal-close" aria-label="ปิดสมุดงาน">×</button></form>
+    <h2 id="work-title">สมุดงาน</h2>
+    <p id="work-detail" hidden></p>
+    <div id="work-dialogue" class="work-dialogue" role="status" hidden>
+      <strong id="work-dialogue-speaker"></strong>
+      <span id="work-dialogue-text"></span>
+      <button type="button" id="work-dialogue-replay" class="game-btn" aria-label="เล่นบทพูดซ้ำ" title="เล่นบทพูดซ้ำ">▶</button>
+    </div>
+    <p id="work-dialog-feedback" class="modal-feedback" role="status"></p>
+    <div id="room-drawer" class="room-drawer"></div>
+  </dialog>
+
+  <dialog id="map-dialog" class="vn-modal" aria-labelledby="map-title">
+    <form method="dialog"><button class="modal-close" aria-label="ปิดแผนที่">×</button></form>
+    <h2 id="map-title">ไปที่ห้อง</h2>
+    <nav class="floor-map" aria-label="เลือกพื้นที่ในโรงพยาบาล">
+      <img src="assets/ui/vn-floor-map.png" alt="" class="floor-map-art">
+      <button type="button" class="room-tab" data-nav-room="hub" aria-current="page" aria-label="โถงธนาคารเลือด" title="โถงธนาคารเลือด">
+        <span class="tab-key">1</span>
+        <span class="tab-label">โถงธนาคารเลือด</span>
+      </button>
+      <button type="button" class="room-tab" data-nav-room="donor" aria-current="false" aria-label="รับบริจาค" title="รับบริจาค">
+        <span class="tab-key">2</span>
+        <span class="tab-label">รับบริจาค</span>
+        <span id="badge-donor" class="tab-badge">0</span>
+      </button>
+      <button type="button" class="room-tab" data-nav-room="lab" aria-current="false" aria-label="ห้องแล็บ" title="ห้องแล็บ">
+        <span class="tab-key">3</span>
+        <span class="tab-label">ห้องแล็บ</span>
+        <span id="badge-lab" class="tab-badge">0</span>
+      </button>
+      <button type="button" class="room-tab map-stock" data-nav-room="lab" data-zone="stock" aria-label="คลังเลือด" title="คลังเลือด">
+        <span class="tab-label">คลังเลือด</span>
+      </button>
+      <button type="button" class="room-tab" data-nav-room="desk" aria-current="false" aria-label="จ่ายเลือด" title="จ่ายเลือด">
+        <span class="tab-key">4</span>
+        <span class="tab-label">จ่ายเลือด</span>
+        <span id="badge-desk" class="tab-badge">0</span>
+      </button>
+      <button type="button" class="room-tab" data-nav-room="ward" aria-current="false" aria-label="หอผู้ป่วย" title="หอผู้ป่วย">
+        <span class="tab-key">5</span>
+        <span class="tab-label">หอผู้ป่วย</span>
+        <span id="badge-ward" class="tab-badge">0</span>
+      </button>
+    </nav>
+  </dialog>
+
+  <dialog id="clock-dialog" class="vn-modal" aria-labelledby="clock-title">
+    <form method="dialog"><button class="modal-close" aria-label="ปิดหน้าต่างเวลา">×</button></form>
+    <h2 id="clock-title">ความเร็วเวร</h2>
+    <p id="clock-rate">ที่ 1× โหมดฝึกใช้เวลา 4 วินาทีจริงต่อ 1 นาทีจำลอง</p>
+    <div class="clock-options" role="group" aria-label="ตัวคูณเวลา">
+      <button type="button" data-clock-speed="0" aria-pressed="false">พักเวลา</button>
+      <button type="button" data-clock-speed="1" aria-pressed="true">1×</button>
+      <button type="button" data-clock-speed="2" aria-pressed="false">2×</button>
+      <button type="button" data-clock-speed="4" aria-pressed="false">4×</button>
+    </div>
+    <p id="hud-service"></p>
+    <p id="clock-dialog-feedback" class="modal-feedback" role="status"></p>
+    <div class="clock-options" role="group" aria-label="นโยบายจัดสรรถุงเลือด">
+      <button type="button" data-action="policy" data-value="fifo" aria-pressed="true">FIFO</button>
+      <button type="button" data-action="policy" data-value="threshold" aria-pressed="false">อายุคงเหลือ</button>
+      <button type="button" data-action="policy" data-value="age" aria-pressed="false">แยกตามอายุถุง</button>
+    </div>
+  </dialog>
+
+  <!-- Save / Load Modal -->
+  <dialog id="save-load-dialog" aria-labelledby="save-load-title">
+    <form method="dialog">
+      <button class="modal-close" value="close" aria-label="ปิดหน้าต่าง" autofocus>x</button>
+    </form>
+    <h2 id="save-load-title">บันทึก / โหลดเกม</h2>
+    <p id="save-load-dialog-feedback" class="modal-feedback" role="status"></p>
+    <div class="modal-tabs">
+      <button type="button" id="mode-tab-save" aria-pressed="true">บันทึกเกม (Save)</button>
+      <button type="button" id="mode-tab-load" aria-pressed="false">โหลดเกม (Load)</button>
+    </div>
+    <div id="save-slots-list" class="save-slots-list"></div>
+    <div class="save-json-bar">
+      <button type="button" id="btn-export-json" class="game-btn">ส่งออกไฟล์ JSON</button>
+      <button type="button" id="btn-import-json" class="game-btn">นำเข้าไฟล์ JSON</button>
+      <input type="file" id="import-file" accept=".json,application/json" hidden>
+    </div>
+  </dialog>
+
+  <!-- Settings Modal -->
+  <dialog id="settings-dialog" class="vn-modal" aria-labelledby="settings-title">
+    <form method="dialog">
+      <button class="modal-close" value="close" aria-label="ปิดหน้าต่างตั้งค่า" autofocus>×</button>
+    </form>
+    <h2 id="settings-title">ตั้งค่าเกม</h2>
+    <div class="settings-list">
+      <div class="setting-row">
+        <label for="set-bgm">เพลงพื้นหลัง</label>
+        <div class="slider-wrap">
+          <input type="range" id="set-bgm" min="0" max="100" value="45">
+          <span class="setting-output" id="set-bgm-val" aria-hidden="true">45%</span>
+        </div>
+      </div>
+      <div class="setting-row">
+        <label for="set-sfx">เสียงเอฟเฟกต์</label>
+        <div class="slider-wrap">
+          <input type="range" id="set-sfx" min="0" max="100" value="70">
+          <span class="setting-output" id="set-sfx-val" aria-hidden="true">70%</span>
+        </div>
+      </div>
+      <label class="setting-row checkbox-row">
+        <span>ปิดเสียงทั้งหมด</span>
+        <input type="checkbox" id="set-mute" role="switch">
+      </label>
+      <fieldset id="set-text-speed" class="setting-row text-speed">
+        <legend>ความเร็วข้อความ</legend>
+        <div class="text-speed-options">
+          <label><input type="radio" name="text-speed" value="42"><span>ช้า</span></label>
+          <label><input type="radio" name="text-speed" value="24" checked><span>ปกติ</span></label>
+          <label><input type="radio" name="text-speed" value="12"><span>เร็ว</span></label>
+          <label><input type="radio" name="text-speed" value="0"><span>แสดงทันที</span></label>
+        </div>
+      </fieldset>
+    </div>
+  </dialog>
+
+  <!-- Backlog Modal -->
+  <dialog id="backlog-dialog" aria-labelledby="backlog-title">
+    <form method="dialog">
+      <button class="modal-close" value="close" aria-label="ปิดประวัติบทสนทนา" autofocus>x</button>
+    </form>
+    <h2 id="backlog-title">ประวัติบทสนทนา (Dialogue Log)</h2>
+    <ul id="backlog-list" class="backlog-list"></ul>
+  </dialog>
+
+  <!-- Shift Debrief Modal -->
+  <dialog id="debrief" aria-labelledby="debrief-title">
+    <form method="dialog">
+      <button class="modal-close" value="close" aria-label="ปิดหน้าต่าง" autofocus>x</button>
+    </form>
+    <h2 id="debrief-title">สรุปผลการปฏิบัติงานเวรเช้า</h2>
+    <div id="debrief-content"></div>
+  </dialog>
+
+  <!-- How To Play Modal -->
+  <dialog id="help-dialog" class="vn-modal" aria-labelledby="help-title">
+    <form method="dialog">
+      <button class="modal-close" value="close" aria-label="ปิดวิธีเล่น" autofocus>x</button>
+    </form>
+    <h2 id="help-title">วิธีเล่น HemoCare</h2>
+    <p class="help-intro">รับบริจาค แยกส่วน จ่ายถุง และติดตามผู้ป่วยให้ทันเวลา เปิดหัวข้อด้านล่างเพื่อดูขั้นตอนของแต่ละห้อง</p>
+    <div class="help-sections">
+      <details open>
+        <summary>เริ่มเวรและทำเคสแรก</summary>
+        <ol>
+          <li>เลือก <strong>ฝึกพื้นฐาน</strong> แล้วเริ่มเวร กด <kbd>P</kbd> หรือแตะนาฬิกาเพื่อพักเวลาอ่านใบงาน</li>
+          <li>เปิด <strong>โต๊ะจ่ายเลือด</strong> จากแผนที่ แล้วเปิดสมุดงาน เลือก <strong>P-201</strong> และจองถุง <strong>RBC-010</strong></li>
+          <li>กด <strong>จ่ายให้หอผู้ป่วย</strong> ก่อน 08:05 จากนั้นกดลิงก์ไปหอผู้ป่วยเพื่อยืนยันและเริ่มให้เลือดในเกม</li>
+          <li>กด <kbd>P</kbd> อีกครั้งเมื่อพร้อมเดินเวลา เพื่อให้งานใหม่และผลตรวจเข้ามา</li>
+        </ol>
+      </details>
+      <details>
+        <summary>เดินทาง เวลา และแจ้งเตือน</summary>
+        <ul>
+          <li>เข้าห้องจากจุดในฉาก แผนที่มุมขวาล่าง หรือปุ่ม <kbd>1</kbd> ถึง <kbd>5</kbd> ตามลำดับ โถง → รับบริจาค → แล็บและคลัง → จ่ายเลือด → หอผู้ป่วย</li>
+          <li>เปิดสมุดงานเพื่อดูใบเคส กดการแจ้งเตือนเพื่อไปยังงานที่ระบุ เปิดนาฬิกาเพื่อพักหรือเลือก 1×, 2×, 4×</li>
+          <li>ฝึกพื้นฐานจบ 10:00 และเดินช้ากว่าโหมดอื่น เสมือนจริงจบ 10:00 เวรฉุกเฉินจบ 17:00 สองโหมดหลังเริ่มโดยพักเวลา</li>
+        </ul>
+      </details>
+      <details>
+        <summary>ห้องรับบริจาค · คัดกรองและติดตาม</summary>
+        <ol>
+          <li>เลือกเคสที่โต๊ะคัดกรอง อ่านอายุ น้ำหนัก เอกสารยินยอม ค่าตรวจ และประวัติในใบเคสก่อนเลือกคำตอบ</li>
+          <li>เลือกขนาดถุง พักวัดซ้ำ เลื่อนบริจาค หรืองดผลิตเกล็ดเลือดตามข้อมูลเคส หากส่งวัดซ้ำให้กลับมาเมื่อถึงเวลาที่ระบุ</li>
+          <li>หลังเก็บถุง เปิดเก้าอี้บริจาคเพื่อดูค่าความดันหลังบริจาคและจัดการการพักก่อนจบเคส</li>
+        </ol>
+      </details>
+      <details>
+        <summary>แล็บและคลัง · แยกส่วนและเตรียมถุง</summary>
+        <ol>
+          <li>เปิดเครื่องปั่น เลือกใบงาน <strong>WB</strong> แล้วแยกส่วน ผลตรวจใช้เวลา 20 นาทีจำลองและถุงจะถูกกักระหว่างรอ</li>
+          <li>เปิดตู้คลังเพื่อดูเม็ดเลือดแดง เกล็ดเลือด พลาสมาแช่แข็ง และชั้นพลาสมาที่ละลายแล้ว</li>
+          <li>ละลายพลาสมาก่อนจอง หากถุงยังไม่พร้อมให้ดูสถานะผลตรวจ เวลาหมดอายุ และงานค้างในคลัง</li>
+        </ol>
+      </details>
+      <details>
+        <summary>โต๊ะจ่ายเลือด · จอง ตรวจ และจ่าย</summary>
+        <ol>
+          <li>เลือกใบขอในสมุดงาน ดูชนิดเลือด หมู่เลือด และเส้นตายจ่าย ถุงแนะนำมีคำว่า <strong>แนะนำ</strong></li>
+          <li>เลือกถุงแล้วกดจอง เคสปกติต้องรอผลตรวจ ส่วนเคสฉุกเฉินบางเคสขึ้นพร้อมจ่ายทันที</li>
+          <li>เมื่อขึ้น <strong>พร้อมจ่าย</strong> ให้กดจ่ายก่อนเส้นตาย แล้วเปิดเคสเดียวกันที่หอผู้ป่วย</li>
+        </ol>
+      </details>
+      <details>
+        <summary>หอผู้ป่วย · เริ่มให้เลือดและรับมือเหตุผิดปกติ</summary>
+        <ul>
+          <li>ยืนยันข้างเตียงในเกมภายใน 30 นาทีจำลองหลังจ่าย นับแยกจากเส้นตายของใบขอ</li>
+          <li>หากมีแจ้งเตือนเหตุผิดปกติ ให้เปิดเคสแล้วทำตามลำดับที่ระบบตรวจ บทสรุปเวรแสดงผลที่บันทึกไว้</li>
+        </ul>
+      </details>
+      <details>
+        <summary>บันทึก โหลด และดูผลเวร</summary>
+        <ul>
+          <li>ไอคอนบันทึกและโหลดอยู่ในแถบกล่องสนทนา ใช้ช่องเซฟในเบราว์เซอร์หรือส่งออก JSON เพื่อย้ายเครื่อง</li>
+          <li>เลือก <strong>เล่นต่อ</strong> จากหน้าเมนูเพื่อเปิดเวรล่าสุด ไอคอนสรุปเวรแสดงผลเคส คะแนน และค่าเสียหาย</li>
+        </ul>
+      </details>
+    </div>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,29 @@
+classDiagram
+direction TB
+accTitle: HemoCare — proposed application and infrastructure
+accDescr: The target façade, application commands, event subscribers, and persistence port.
+class ISaveRepository {
+  <<interface>>
+  +save(slotId, dto)
+  +load(slotId)
+}
+class IGameCommand {
+  <<interface>>
+  +execute(engine)
+}
+GameEngineFacade --> SimulationEngine
+GameEngineFacade ..> IGameCommand : dispatch
+GameEngineFacade ..> ISaveRepository : persistence port
+SimulationEngine *-- EventScheduler
+SimulationEngine --> EventBus : publish
+SimulationEngine --> PatientOrder
+SimulationEngine --> BloodInventory
+EventBus ..> HemovigilanceMonitor : notify
+EventBus ..> ScoringService : notify
+EventBus ..> AuditLogger : notify
+ISaveRepository <|.. IndexedDbSaveRepository
+IGameCommand <|.. IssueBloodCommand
+IGameCommand <|.. HandleReactionCommand
+
+style GameEngineFacade fill:#e2e8f0,stroke:#334155,stroke-width:2px
+style SimulationEngine fill:#e2e8f0,stroke:#334155,stroke-width:2px

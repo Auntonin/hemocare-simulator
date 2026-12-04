@@ -1,0 +1,26 @@
+stateDiagram-v2
+direction TB
+state "เก็บเลือดรวม · รอแยกส่วน" as Collected
+state "กักรอผลตรวจ" as Quarantined
+state "พร้อมใช้" as Available
+state "จองแล้ว" as Reserved
+state "จ่ายแล้ว" as Issued
+state "เริ่มใช้แล้ว" as Used
+state "หมดอายุ" as Expired
+state "คัดออก" as Discarded
+[*] --> Collected : screen
+[*] --> Available : คลังตั้งต้น / เติมคลัง
+Collected --> Quarantined : process
+Quarantined --> Available : ผลผ่าน
+Quarantined --> Discarded : ผลไม่ผ่าน / พลาสมาขุ่น
+Available --> Reserved : reserve
+Reserved --> Available : ครบ CRP / พลาดกำหนดจ่าย
+Reserved --> Issued : issue
+Issued --> Used : start ภายในเวลา
+Issued --> Discarded : เกินเวลาหลังจ่าย
+Available --> Discarded : เครื่องเขย่าหยุดเกินกำหนด
+Reserved --> Discarded : เครื่องเขย่าหยุดเกินกำหนด
+Available --> Expired : หมดอายุ
+Reserved --> Expired : หมดอายุ
+Issued --> Expired : หมดอายุก่อนเริ่มใช้
+
