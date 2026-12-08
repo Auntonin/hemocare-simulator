@@ -561,6 +561,20 @@ button:active:not(:disabled) { transform: scale(0.98); }
 .help-sections :is(ol, ul) { margin: .75rem 1.1rem; padding-inline-start: 1.2rem; line-height: 1.65; }
 .help-sections li + li { margin-top: .45rem; }
 .help-sections kbd { padding: .1rem .32rem; border: 1px solid #9f818c; background: #201a29; }
+.help-sections details > p { margin: .75rem .85rem; line-height: 1.65; }
+.demo-instruction { margin: 0 0 .4rem; color: #f9f3ff; font-size: .82rem; line-height: 1.45; }
+#demo-resume:not([hidden]) { display: inline-flex; margin-bottom: .5rem; }
+[data-demo-highlight], .floor-map [data-demo-highlight] {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+  box-shadow: 0 0 12px #fff4;
+}
+.scene-hotspot.is-portal[data-demo-highlight] { outline: none; box-shadow: none; }
+.scene-hotspot.is-portal[data-demo-highlight] .portal-label {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+  box-shadow: 0 0 12px #fff4;
+}
 .work-dialogue:not([hidden]) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

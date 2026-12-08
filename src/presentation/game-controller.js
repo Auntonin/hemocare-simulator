@@ -17,6 +17,7 @@
 
   let game = new GameEngineFacade();
   let currentRoom = 'hub';
+  let demo = null;
   let timer = null;
   let activeShift = false;
   let drawerMarkup = '';
@@ -133,7 +134,7 @@
   }
 
   function performAutosave() {
-    if (!activeShift) return;
+    if (!activeShift || demo) return;
     lastAutosaveAt = Date.now();
     const snap = game.getSnapshot();
     Saves.saveSlot('autosave', {
@@ -196,6 +197,37 @@
     workCount.textContent = String(waiting);
     workCount.hidden = waiting === 0;
     byId('btn-hub').hidden = currentRoom === 'hub';
+    renderDemo(snapshot);
+  }
+
+  function renderDemo(snapshot = game.getSnapshot()) {
+    if (!demo) return;
+    const order = snapshot.orders.find((item) => item.id === window.HemoDemo.orderId);
+    const workOpen = byId('work-dialog').open;
+    const mapOpen = byId('map-dialog').open;
+    const clockOpen = byId('clock-dialog').open;
+    const step = window.HemoDemo.getStep({
+      order, workOpen, mapOpen, clockOpen, activeCase, room: currentRoom,
+      speed: clockSpeed, unit: selectedUnits.get(order.id),
+    });
+    const hints = [[workOpen, 'work'], [mapOpen, 'map'], [clockOpen, 'clock']];
+    for (const [open, location] of hints) {
+      const hint = byId(`demo-${location}-hint`);
+      if (hint.textContent !== step.text) hint.textContent = step.text;
+      hint.hidden = !open;
+    }
+    byId('demo-resume').hidden = !step.resumeInWork;
+    byId('next-step-hint').textContent = step.text;
+    const target = step.target && document.querySelector(step.target);
+    if (demo.highlight !== target) {
+      demo.highlight?.removeAttribute('data-demo-highlight');
+      target?.setAttribute('data-demo-highlight', '');
+      demo.highlight = target;
+    }
+    if (order.status === 'complete' && demo.finishTimer === null) {
+      demo.finishTimer = setTimeout(() => byId('demo-complete').showModal(), 4500);
+      setClockSpeed(0);
+    }
   }
 
   function openWork(title = 'สมุดงาน', detail = '', zone = '') {
@@ -212,6 +244,7 @@
     dialog.dataset.caseOpen = 'false';
     renderAll();
     if (!dialog.open) dialog.showModal();
+    renderDemo();
   }
 
   function chooseCase(id) {
@@ -263,6 +296,10 @@
 
   function dispatchAction(command) {
     const before = game.getSnapshot();
+    if (demo && !window.HemoDemo.allows(command, before.orders.find((item) => item.id === window.HemoDemo.orderId))) {
+      if (command.type !== 'advance') showToast('เดโมนี้ใช้เคส P-201 และถุง RBC-010 กดตามกรอบขาวเพื่อไปต่อ', true);
+      return;
+    }
     const result = game.dispatch(command);
     if (!result.ok) {
       Audio.playSfx('error');
@@ -335,11 +372,17 @@
 
   function setClockSpeed(speed) {
     if (!clockSpeeds.includes(speed) || speed === clockSpeed) return;
+    if (demo && speed !== 0 &&
+        game.getSnapshot().orders.find((item) => item.id === window.HemoDemo.orderId).status !== 'monitoring') {
+      showToast('เวลาในเดโมจะเริ่มเดินหลังยืนยันที่หอผู้ป่วย');
+      return;
+    }
     if (speed > 0) lastRunningSpeed = speed;
     clockSpeed = speed;
-    Saves.saveSettings({ ...Saves.loadSettings(), clockSpeed });
+    if (!demo) Saves.saveSettings({ ...Saves.loadSettings(), clockSpeed });
     if (activeShift) startClock();
     renderClockSpeed();
+    renderDemo();
   }
 
   // Title Screen
@@ -384,6 +427,20 @@
     startGameFromTitle();
     enterRoom('hub', true, 'welcome');
     performAutosave();
+  });
+
+  byId('title-demo').addEventListener('click', () => {
+    performAutosave();
+    demo = { finishTimer: null, highlight: null, previousSpeed: clockSpeed };
+    game = new GameEngineFacade('training');
+    clockSpeed = 0;
+    lastRunningSpeed = 1;
+    renderClockSpeed();
+    selectedUnits.clear();
+    resetNotice();
+    startClock();
+    startGameFromTitle();
+    enterRoom('hub', true, 'welcome');
   });
 
   byId('title-continue').addEventListener('click', () => {
@@ -472,6 +529,10 @@
   }
 
   function openSaveLoadDialog(mode = 'save') {
+    if (demo) {
+      showToast('เดโมนำเสนอเริ่มใหม่ได้จากเมนูหลัก');
+      return;
+    }
     if (!activeShift) mode = 'load';
     saveDialogMode = mode;
     byId('save-load-dialog-feedback').textContent = '';
@@ -590,7 +651,7 @@
 
     Audio.configure({ bgmVolume, sfxVolume, muted });
     dialogue.setSpeed(textSpeed);
-    Saves.saveSettings({ bgmVolume, sfxVolume, muted, textSpeed, clockSpeed });
+    Saves.saveSettings({ bgmVolume, sfxVolume, muted, textSpeed, clockSpeed: demo ? Saves.loadSettings().clockSpeed : clockSpeed });
     updateAudioButton();
   }
 
@@ -664,7 +725,7 @@
     const cur = Audio.getSettings();
     const nextMuted = !cur.muted;
     Audio.configure({ muted: nextMuted });
-    Saves.saveSettings({ ...cur, textSpeed: dialogue.textSpeed, muted: nextMuted, clockSpeed });
+    Saves.saveSettings({ ...cur, textSpeed: dialogue.textSpeed, muted: nextMuted, clockSpeed: demo ? Saves.loadSettings().clockSpeed : clockSpeed });
     updateAudioButton();
     if (!nextMuted) {
       Audio.startBgm();
@@ -672,17 +733,36 @@
     }
   });
 
-  byId('btn-title-menu').addEventListener('click', () => {
+  function returnToTitle() {
     dialogue.stop?.();
     performAutosave();
+    if (demo) {
+      clearTimeout(demo.finishTimer);
+      demo.highlight?.removeAttribute('data-demo-highlight');
+      clockSpeed = demo.previousSpeed;
+      demo = null;
+      activeShift = false;
+      activeCase = '';
+      clearInterval(timer);
+      timer = null;
+      for (const id of ['demo-complete', 'work-dialog', 'map-dialog', 'clock-dialog']) {
+        if (byId(id).open) byId(id).close();
+      }
+      for (const id of ['demo-work-hint', 'demo-map-hint', 'demo-clock-hint', 'demo-resume']) byId(id).hidden = true;
+      resetNotice();
+      renderClockSpeed();
+    }
     byId('title-feedback').textContent = '';
-    performAutosave();
     refreshTitleScreen();
     TitleFX?.start();
     byId('title-screen').classList.remove('hidden');
     byId('game-viewport').inert = true;
-    byId('title-continue').focus();
-  });
+    byId(byId('title-continue').disabled ? 'title-new' : 'title-continue').focus();
+  }
+  byId('btn-title-menu').addEventListener('click', returnToTitle);
+  byId('demo-exit').addEventListener('click', returnToTitle);
+  byId('demo-complete').addEventListener('cancel', (event) => event.preventDefault());
+  byId('demo-resume').addEventListener('click', () => setClockSpeed(1));
 
   byId('vn-save').addEventListener('click', () => openSaveLoadDialog('save'));
   byId('vn-load').addEventListener('click', () => openSaveLoadDialog('load'));
@@ -692,15 +772,21 @@
   byId('btn-clock').addEventListener('click', () => {
     byId('clock-dialog-feedback').textContent = '';
     byId('clock-dialog').showModal();
+    renderDemo();
   });
   byId('btn-hub').addEventListener('click', () => enterRoom('hub'));
-  byId('btn-map').addEventListener('click', () => byId('map-dialog').showModal());
+  byId('btn-map').addEventListener('click', () => {
+    byId('map-dialog').showModal();
+    renderDemo();
+  });
+  for (const id of ['map-dialog', 'clock-dialog']) byId(id).addEventListener('close', () => renderDemo());
   byId('btn-tasks').addEventListener('click', () => openWork());
   byId('work-dialogue-replay').addEventListener('click', () => dialogue.replay?.());
   byId('work-dialog').addEventListener('close', () => {
     if (byId('work-dialog').open) return;
     document.querySelector('.scene-hotspot[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
     if (activeCase) chooseCase('');
+    renderDemo();
   });
 
   // Keep the actual press target mounted until the browser delivers its click.
@@ -732,6 +818,7 @@
   // Native dialogs retarget backdrop clicks to the dialog. Check both ends of
   // the click so selecting text or dragging a scrollbar out of the panel is safe.
   for (const dialog of document.querySelectorAll('dialog')) {
+    if (dialog.id === 'demo-complete') continue;
     let downOnBackdrop = false;
     const onBackdrop = (event) => {
       if (event.target !== dialog) return false;
@@ -757,6 +844,7 @@
     if (event.code === 'KeyS') holdingS = false;
   });
   window.addEventListener('keydown', (event) => {
+    if (byId('demo-complete').open) return;
     const editing = event.target.matches?.('select, input, textarea, [contenteditable]');
     if (event.code === 'KeyP' && !editing && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey &&
         activeShift && !game.getSnapshot().ended && byId('title-screen').classList.contains('hidden')) {

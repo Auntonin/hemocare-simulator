@@ -19,6 +19,7 @@
   <script defer src="src/presentation/dialogue-system.js"></script>
   <script defer src="src/presentation/scene-renderer.js"></script>
   <script defer src="src/presentation/ui-components.js"></script>
+  <script defer src="src/presentation/demo-guide.js"></script>
   <script defer src="src/presentation/game-controller.js"></script>
 </head>
 <body>
@@ -49,6 +50,10 @@
           <button type="button" id="title-new" class="title-menu-item is-primary">
             <span class="menu-cursor" aria-hidden="true">&gt;</span>
             <span class="menu-text">NEW GAME <small>เริ่มเวรใหม่ (08:00)</small></span>
+          </button>
+          <button type="button" id="title-demo" class="title-menu-item">
+            <span class="menu-cursor" aria-hidden="true">&gt;</span>
+            <span class="menu-text">เดโมนำเสนอ <small>เคส P-201 · เริ่มแบบพักเวลา</small></span>
           </button>
           <button type="button" id="title-continue" class="title-menu-item" disabled>
             <span class="menu-cursor" aria-hidden="true">&gt;</span>
@@ -148,6 +153,8 @@
   <dialog id="work-dialog" class="vn-modal" aria-labelledby="work-title">
     <form method="dialog"><button class="modal-close" aria-label="ปิดสมุดงาน">×</button></form>
     <h2 id="work-title">สมุดงาน</h2>
+    <p id="demo-work-hint" class="demo-instruction" role="status" hidden></p>
+    <button type="button" id="demo-resume" class="game-btn" hidden>เดินเวลาต่อ · 1×</button>
     <p id="work-detail" hidden></p>
     <div id="work-dialogue" class="work-dialogue" role="status" hidden>
       <strong id="work-dialogue-speaker"></strong>
@@ -161,6 +168,7 @@
   <dialog id="map-dialog" class="vn-modal" aria-labelledby="map-title">
     <form method="dialog"><button class="modal-close" aria-label="ปิดแผนที่">×</button></form>
     <h2 id="map-title">ไปที่ห้อง</h2>
+    <p id="demo-map-hint" class="demo-instruction" role="status" hidden></p>
     <nav class="floor-map" aria-label="เลือกพื้นที่ในโรงพยาบาล">
       <img src="assets/ui/vn-floor-map.png" alt="" class="floor-map-art">
       <button type="button" class="room-tab" data-nav-room="hub" aria-current="page" aria-label="โถงธนาคารเลือด" title="โถงธนาคารเลือด">
@@ -196,6 +204,7 @@
   <dialog id="clock-dialog" class="vn-modal" aria-labelledby="clock-title">
     <form method="dialog"><button class="modal-close" aria-label="ปิดหน้าต่างเวลา">×</button></form>
     <h2 id="clock-title">ความเร็วเวร</h2>
+    <p id="demo-clock-hint" class="demo-instruction" role="status" hidden></p>
     <p id="clock-rate">ที่ 1× โหมดฝึกใช้เวลา 4 วินาทีจริงต่อ 1 นาทีจำลอง</p>
     <div class="clock-options" role="group" aria-label="ตัวคูณเวลา">
       <button type="button" data-clock-speed="0" aria-pressed="false">พักเวลา</button>
@@ -286,6 +295,13 @@
     <div id="debrief-content"></div>
   </dialog>
 
+  <dialog id="demo-complete" class="vn-modal" aria-labelledby="demo-complete-title">
+    <h2 id="demo-complete-title">จบเดโม P-201</h2>
+    <p>จองถุง RBC-010 จ่ายให้หอผู้ป่วย และเฝ้าระวังครบ 5 นาทีจำลองแล้ว</p>
+    <p>กลับไปสไลด์ 7 เพื่อส่งต่อให้ผู้นำเสนอคนถัดไป</p>
+    <button type="button" id="demo-exit" class="game-btn primary" autofocus>กลับเมนูหลัก</button>
+  </dialog>
+
   <!-- How To Play Modal -->
   <dialog id="help-dialog" class="vn-modal" aria-labelledby="help-title">
     <form method="dialog">
@@ -294,6 +310,10 @@
     <h2 id="help-title">วิธีเล่น HemoCare</h2>
     <p class="help-intro">รับบริจาค แยกส่วน จ่ายถุง และติดตามผู้ป่วยให้ทันเวลา เปิดหัวข้อด้านล่างเพื่อดูขั้นตอนของแต่ละห้อง</p>
     <div class="help-sections">
+      <details>
+        <summary>เดโมนำเสนอ · เคส P-201</summary>
+        <p>เลือก <strong>เดโมนำเสนอ</strong> จากเมนูหลัก แล้วกดปุ่มที่มีกรอบขาวตามคำแนะนำ เมื่อเริ่มให้เลือด ให้กด <kbd>P</kbd> หรือ <strong>เดินเวลาต่อ</strong> เพื่อเฝ้าระวังครบ 5 นาทีจำลอง</p>
+      </details>
       <details open>
         <summary>เริ่มเวรและทำเคสแรก</summary>
         <ol>
